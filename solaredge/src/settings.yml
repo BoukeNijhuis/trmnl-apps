@@ -1,0 +1,29 @@
+---
+strategy: polling
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+framework_version: 3.4.7
+serverless_language: ''
+refresh_interval_floor: ''
+polling_url: "https://monitoringapi.solaredge.com/v2/sites/{{ site_id }}/overview\r\nhttps://monitoringapi.solaredge.com/v2/sites/{{ site_id }}/storage/{{ storage_serial_number }}/state-of-energy?unit=PERCENTAGE_100"
+polling_headers: 'Authorization: Bearer {{ oauth_access_token }}'
+polling_body: ''
+id: 574647
+oauth_enabled: 'true'
+oauth_pkce_enabled: 'no'
+oauth_authorize_url: https://connect.solaredge.com/authorize
+oauth_token_url: https://monitoringapi.solaredge.com/v2/oauth2/token
+oauth_token_site: https://monitoringapi.solaredge.com
+oauth_authorization_method: header
+custom_fields:
+- keyname: site_id
+  field_type: string
+  name: Site ID
+- keyname: storage_serial_number
+  field_type: string
+  name: Serial number of the storage device
+name: SolarEdge
+description: ''
+refresh_interval: 15
