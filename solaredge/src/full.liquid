@@ -1,0 +1,27 @@
+<div class="layout">
+  <div class="columns">
+    <div class="column">
+      <div class="markdown gap--large">
+        <span class="title"></span>
+        <div class="content-element content clamp--20 text--xxlarge" data-content-max-height="320">
+        
+          Gebruikte energie sinds middernacht: {{ IDX_0.consumption.total | round | number_with_delimiter: '.' }} Wh <p>
+
+          Herkomst<p>
+            Zon: {{ IDX_0.consumption.fromPv | round | number_with_delimiter: '.' }} Wh <p> 
+            Bat: {{ IDX_0.consumption.fromStorage | round | number_with_delimiter: '.' }} Wh <p>
+            Net: {{ IDX_0.consumption.fromGrid | round | number_with_delimiter: '.' }} Wh<p>
+          </p>
+
+          Batterij: {{ IDX_1.values[-1].value | round }}% <p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="title_bar">
+  <img class="image" src="https://trmnl.com/images/plugins/trmnl--render.svg">
+  <span class="title">{{ trmnl.plugin_settings.instance_name }}</span>
+  <span class="instance">Description</span>
+</div>
