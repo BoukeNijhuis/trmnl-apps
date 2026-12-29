@@ -29,5 +29,5 @@ custom_fields:
   field_type: string
   name: Serial number of the storage device
 name: SolarEdge
-description: 'SolarEdge dashboard met grafieken'
+description: SolarEdge dashboard met grafieken
 refresh_interval: 15
