@@ -10,6 +10,8 @@ refresh_interval_floor: ''
 polling_url: |-
   https://monitoringapi.solaredge.com/v2/sites/{{ site_id }}/overview
   https://monitoringapi.solaredge.com/v2/sites/{{ site_id }}/storage/{{ storage_serial_number }}/state-of-energy?unit=PERCENTAGE_100
+  https://monitoringapi.solaredge.com/v2/sites/{{ site_id }}/meters/telemetry?resolution=HOUR
+  https://monitoringapi.solaredge.com/v2/sites/{{ site_id }}/storage/telemetry?resolution=HOUR
 polling_headers: 'Authorization: Bearer {{ oauth_access_token }}'
 polling_body: ''
 id: 574647
