@@ -1,21 +1,95 @@
-<div class="layout">
-  <div class="columns">
-    <div class="column">
-      <div class="markdown gap--large">
-        <span class="title"></span>
-        <div class="content-element content clamp--20 text--xxlarge" data-content-max-height="320">
-        
-          Gebruikte energie sinds middernacht: {{ IDX_0.consumption.total | round | number_with_delimiter: '.' }} Wh <p>
+<script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>
+<script src="https://trmnl.com/js/highcharts/12.3.0/highcharts-more.js"></script>
+<script src="https://trmnl.com/js/highcharts/12.3.0/pattern-fill.js"></script>
 
-          Herkomst<p>
-            Zon: {{ IDX_0.consumption.fromPv | round | number_with_delimiter: '.' }} Wh <p> 
-            Bat: {{ IDX_0.consumption.fromStorage | round | number_with_delimiter: '.' }} Wh <p>
-            Net: {{ IDX_0.consumption.fromGrid | round | number_with_delimiter: '.' }} Wh<p>
-          </p>
+{%- comment -%}
+SolarEdge Monitoring API v2 (OAuth), polled in settings.yml:
+  IDX_0  /sites/{id}/overview                                  today totals (Wh)
+  IDX_1  /sites/{id}/storage/{sn}/state-of-energy?unit=PERCENTAGE_100
+All charts use TRMNLCharts (bundled in plugins.js), so they pick the
+right greyscale/dither paint for the device and never animate.
+{%- endcomment -%}
 
-          Batterij: {{ IDX_1.values[-1].value | round }}% <p>
-        </div>
+{%- assign prod_total   = IDX_0.production.total   | default: 0 -%}
+{%- assign cons_total   = IDX_0.consumption.total  | default: 0 -%}
+{%- assign from_pv      = IDX_0.consumption.fromPv | default: 0 -%}
+{%- assign from_storage = IDX_0.consumption.fromStorage | default: 0 -%}
+{%- assign from_grid    = IDX_0.consumption.fromGrid | default: 0 -%}
+{%- assign to_storage   = IDX_0.production.toStorage | default: 0 -%}
+
+{%- assign pv_pct = 0 -%}
+{%- assign bat_pct = 0 -%}
+{%- assign grid_pct = 0 -%}
+{%- if cons_total > 0 -%}
+  {%- assign pv_pct = from_pv | times: 100.0 | divided_by: cons_total | round -%}
+  {%- assign bat_pct = from_storage | times: 100.0 | divided_by: cons_total | round -%}
+  {%- assign grid_pct = from_grid | times: 100.0 | divided_by: cons_total | round -%}
+{%- endif -%}
+
+{%- assign batt_now   = IDX_1.values[-1].value | default: 0 -%}
+{%- assign batt_first = IDX_1.values[0].value | default: batt_now -%}
+{%- assign batt_time  = IDX_1.values[-1].timestamp | date: "%H:%M" -%}
+{%- assign batt_start = IDX_1.values[0].timestamp | date: "%H:%M" -%}
+{%- assign batt_delta = batt_now | minus: batt_first -%}
+
+<div class="layout layout--col gap--auto">
+  <!-- Battery KPIs -->
+  <div class="grid grid--cols-3">
+    <div class="item">
+      <div class="meta"></div>
+      <div class="content">
+        <span class="value value--tnums">{{ batt_now | round }}<span class="text--small">%</span></span>
+        <span class="label">Batterij &middot; {{ batt_time }}</span>
       </div>
+    </div>
+    <div class="item">
+      <div class="meta"></div>
+      <div class="content">
+        <span class="value value--tnums">{{ to_storage | divided_by: 1000.0 | round: 1 }}<span class="text--small"> kWh</span></span>
+        <span class="label">Opgeslagen vandaag</span>
+      </div>
+    </div>
+    <div class="item">
+      <div class="meta"></div>
+      <div class="content">
+        <span class="value value--tnums">{{ from_storage | divided_by: 1000.0 | round: 1 }}<span class="text--small"> kWh</span></span>
+        <span class="label">Uit batterij vandaag</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Battery gauge and level history -->
+  <div class="grid grid--cols-2 gap--small">
+    <div class="flex flex--col gap--medium">
+      <div class="flex flex--row flex--center-y gap--small">
+        <span class="title">Batterij</span>
+      </div>
+      <div id="battery-gauge" class="w--full h--36 lg:h--56"></div>
+    </div>
+
+    <div class="flex flex--col gap--medium">
+      <div class="flex flex--row flex--center-y gap--small">
+        <span class="title">Batterijniveaus</span>
+        <span class="label">{{ batt_start }} &rarr; {{ batt_time }}</span>
+      </div>
+      <div id="battery-trend" class="w--full h--36 lg:h--56"></div>
+    </div>
+  </div>
+
+  <!-- Battery share of today's consumption -->
+  <div class="flex flex--col gap--small lg:gap--medium w--full" style="border-top: 1px solid var(--theme-border-6-h-color, var(--border-6-h-color, #d4d7de)); padding-top: 24px;">
+    <div class="flex flex--row flex--center-y gap--small">
+      <span class="title">Verbruik van vandaag</span>
+    </div>
+    <div class="flex flex--row w--full" style="height: 24px;">
+      {% if pv_pct > 0 %}<div data-chart-series="0" data-chart-series-count="3" style="width: {{ pv_pct }}%; height: 100%;"></div>{% endif %}
+      {% if bat_pct > 0 %}<div data-chart-series="1" data-chart-series-count="3" style="width: {{ bat_pct }}%; height: 100%;"></div>{% endif %}
+      {% if grid_pct > 0 %}<div data-chart-series="2" data-chart-series-count="3" style="width: {{ grid_pct }}%; height: 100%;"></div>{% endif %}
+    </div>
+    <div class="flex flex--row gap--large">
+      <span class="description"><span class="label">Zon</span> {{ from_pv | divided_by: 1000.0 | round: 1 }} kWh &middot; {{ pv_pct }}%</span>
+      <span class="description"><span class="label">Batterij</span> {{ from_storage | divided_by: 1000.0 | round: 1 }} kWh &middot; {{ bat_pct }}%</span>
+      <span class="description"><span class="label">Net</span> {{ from_grid | divided_by: 1000.0 | round: 1 }} kWh &middot; {{ grid_pct }}%</span>
     </div>
   </div>
 </div>
@@ -23,5 +97,85 @@
 <div class="title_bar">
   <img class="image" src="https://trmnl.com/images/plugins/trmnl--render.svg">
   <span class="title">{{ trmnl.plugin_settings.instance_name }}</span>
-  <span class="instance">Description</span>
+  <span class="instance">SolarEdge</span>
 </div>
+
+<script type="text/javascript">
+  var batteryTrendData = [
+    {%- for v in IDX_1.values -%}
+      ["{{ v.timestamp | date: "%H:%M" }}", {{ v.value | default: 0 }}]{% unless forloop.last %},{% endunless %}
+    {%- endfor -%}
+  ];
+
+  var batteryPct = {{ batt_now | round }};
+
+  function whenReady(cb) {
+    var tries = 0;
+    (function attempt() {
+      if (window.TRMNLCharts && window.Highcharts) return cb();
+      if (++tries > 200) return;
+      setTimeout(attempt, 50);
+    })();
+  }
+
+  whenReady(function () {
+    // Battery state of charge gauge
+    TRMNLCharts.watch("battery-gauge", function () {
+      var el = "battery-gauge";
+      var px = function (n) { return TRMNLPaint.px(n, { el: el }); };
+      var lg = document.querySelector('.screen').classList.contains('screen--lg');
+      return Highcharts.chart(el, TRMNLCharts.merge(TRMNLCharts.options({ el: el }), {
+        chart: { type: "gauge", height: px(lg ? 210 : 128) },
+        pane: { startAngle: -150, endAngle: 150,
+                background: { backgroundColor: "transparent", borderWidth: 0 } },
+        plotOptions: { gauge: { animation: false,
+          pivot: { backgroundColor: "transparent" },
+          dial: { backgroundColor: "transparent", baseWidth: 0 } } },
+        yAxis: {
+          min: 0, max: 100, minorTickInterval: 0, tickLength: px(40),
+          tickPixelInterval: px(40), tickWidth: 0, lineWidth: 0, gridLineWidth: 0,
+                  labels: { distance: px(15), style: TRMNLCharts.textStyle("chart-label", { el: el }) },
+          plotBands: [
+            { from: 0, to: batteryPct, color: TRMNLCharts.series(0, 2, { el: el }),
+              innerRadius: "82%", borderRadius: "50%" },
+            { from: batteryPct + 1, to: 100, color: TRMNLCharts.series(1, 2, { el: el }),
+              innerRadius: "82%", borderRadius: "50%" }
+          ]
+        },
+        series: [{
+          name: "Batterij",
+          data: [batteryPct],
+          dataLabels: { borderWidth: 0, y: 30, verticalAlign: "middle", style: TRMNLCharts.textStyle("value", { el: el }) }
+        }]
+      }));
+    });
+
+    // Battery state of charge history
+    TRMNLCharts.watch("battery-trend", function () {
+      if (!batteryTrendData.length) return { destroy: function () {} };
+      var el = "battery-trend";
+      var px = function (n) { return TRMNLPaint.px(n, { el: el }); };
+      var lg = document.querySelector('.screen').classList.contains('screen--lg');
+      return Highcharts.chart(el, TRMNLCharts.merge(TRMNLCharts.options({ el: el }), {
+        chart: { type: "area", height: px(lg ? 210 : 128), spacing: px([10, 10, 5, 10]) },
+        series: [{
+          name: "Batterij %",
+          data: batteryTrendData,
+          color: TRMNLCharts.series(0, 1, { el: el }),
+          fillOpacity: 0.18,
+          lineWidth: px(4),
+          marker: { enabled: false }
+        }],
+        yAxis: { title: { text: "%" }, gridLineDashStyle: "shortdot", tickInterval: 25, min: 0, max: 100 },
+        xAxis: {
+          type: "category",
+          labels: { padding: px(5), y: px(25) },
+          lineWidth: 0, gridLineDashStyle: "dot", tickWidth: 0, tickLength: 0,
+          tickPixelInterval: px(110)
+        }
+      }));
+    });
+
+    TRMNLCharts.applySwatches({});
+  });
+</script>
